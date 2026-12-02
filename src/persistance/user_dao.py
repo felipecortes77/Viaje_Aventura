@@ -64,6 +64,20 @@ class UserDAO:
         finally:
             connection.close()
 
+    def get_by_role_id(self, role_id: int) -> List[User]:
+        placeholder = prefix_sql()
+        connection = open_connection()
+        try:
+            cursor = connection.cursor()
+            cursor.execute(
+                f"SELECT user_id, role_id, name, email, password_hash, registration_date "
+                f"FROM user WHERE role_id = {placeholder}",
+                (role_id,),
+            )
+            return [self._to_user(row) for row in cursor.fetchall()]
+        finally:
+            connection.close()
+
     def get_by_email(self, email: str) -> Optional[User]:
         placeholder = prefix_sql()
         connection = open_connection()

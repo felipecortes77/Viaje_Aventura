@@ -10,7 +10,7 @@ from persistance.destination_dao import (
     get_destination_by_id,
     update_destination,
 )
-
+import os
 
 def _read_id():
     while True:
@@ -58,6 +58,7 @@ def _show_destination(destination):
         f"Precio base: {destination.base_price:.2f} | "
         f"Estado: {destination.status}"
     )
+    input("Presiona Enter para continuar...")
 
 
 def _create():
@@ -128,7 +129,7 @@ def run_destination_menu():
         )
         option = input("Selecciona una opción: ").strip()
         if option == "0":
-            print("Saliendo del menú de destinos.")
+            os.system("cls" if os.name == "nt" else "clear")
             return
 
         action = actions.get(option)
