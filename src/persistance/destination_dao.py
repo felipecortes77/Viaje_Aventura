@@ -1,7 +1,5 @@
 import sqlite3
-from contextlib import contextmanager
 from decimal import Decimal, InvalidOperation
-from numbers import Real
 
 import pymysql
 
@@ -10,15 +8,15 @@ from persistance.connection import open_connection, prefix_sql
 
 
 class DestinationError(Exception):
-    """Base exception for destination persistence operations."""
+    """Base exception for destination operations."""
 
 
 class DestinationValidationError(DestinationError, ValueError):
-    """Raised when destination data does not satisfy the persistence rules."""
+    """Raised when destination data is invalid."""
 
 
 class DestinationNotFoundError(DestinationError, LookupError):
-    """Raised when a destination with the requested ID does not exist."""
+    """Raised when a destination does not exist."""
 
 
 class DestinationPersistenceError(DestinationError, RuntimeError):
@@ -26,24 +24,37 @@ class DestinationPersistenceError(DestinationError, RuntimeError):
 
 
 class DestinationInUseError(DestinationPersistenceError):
-    """Raised when a destination is still referenced by another record."""
+    """Raised when another record uses the destination."""
 
 
-@contextmanager
-def _database_connection():
+def _execute_query(query, values=(), result_type="rowcount"):
     connection = None
+
     try:
         connection = open_connection()
-        yield connection
+        cursor = connection.cursor()
+        cursor.execute(query, values)
+
+        if result_type == "one":
+            result = cursor.fetchone()
+        elif result_type == "all":
+            result = cursor.fetchall()
+        elif result_type == "last_id":
+            result = cursor.lastrowid
+        else:
+            result = cursor.rowcount
+
         connection.commit()
-    except DestinationError:
-        if connection is not None:
-            connection.rollback()
-        raise
+        return result
     except (sqlite3.IntegrityError, pymysql.err.IntegrityError) as error:
         if connection is not None:
             connection.rollback()
-        if _is_foreign_key_violation(error):
+
+        is_foreign_key_error = "foreign key" in str(error).lower()
+        if isinstance(error, pymysql.err.IntegrityError):
+            is_foreign_key_error = error.args[0] == 1451
+
+        if is_foreign_key_error:
             raise DestinationInUseError(
                 "No se puede eliminar el destino porque está asociado a otros registros."
             ) from error
@@ -61,12 +72,6 @@ def _database_connection():
             connection.close()
 
 
-def _is_foreign_key_violation(error):
-    if isinstance(error, sqlite3.IntegrityError):
-        return "foreign key" in str(error).lower()
-    return bool(error.args) and error.args[0] == 1451
-
-
 def _validate_id(destination_id):
     if isinstance(destination_id, bool) or not isinstance(destination_id, int):
         raise DestinationValidationError("El ID del destino debe ser un número entero.")
@@ -74,53 +79,51 @@ def _validate_id(destination_id):
         raise DestinationValidationError("El ID del destino debe ser mayor que cero.")
 
 
-def _validate_destination(destination, require_id=False):
+def _validate_destination(destination, check_id=False):
     if not isinstance(destination, Destination):
         raise DestinationValidationError(
             "El registro debe ser una instancia de Destination."
         )
 
-    if require_id:
+    if check_id:
         _validate_id(destination.destination_id)
     elif destination.destination_id is not None:
         raise DestinationValidationError(
             "El ID debe estar vacío al crear un destino."
         )
 
-    for field, value, max_length in (
+    fields = (
         ("nombre", destination.name, 100),
         ("país", destination.country, 50),
         ("estado", destination.status, 10),
-    ):
+    )
+    for field_name, value, max_length in fields:
         if not isinstance(value, str):
             raise DestinationValidationError(
-                f"El {field} del destino debe ser texto."
+                f"El {field_name} del destino debe ser texto."
             )
         if not value.strip():
             raise DestinationValidationError(
-                f"El {field} del destino es obligatorio."
+                f"El {field_name} del destino es obligatorio."
             )
         if len(value) > max_length:
             raise DestinationValidationError(
-                f"El {field} del destino no puede superar {max_length} caracteres."
+                f"El {field_name} del destino no puede superar {max_length} caracteres."
             )
 
     if destination.description is not None and not isinstance(
         destination.description, str
     ):
         raise DestinationValidationError(
-            "La descripción del destino debe ser texto o estar vacía."
+            "La descripción debe ser texto o estar vacía."
         )
 
-    if isinstance(destination.base_price, bool) or not isinstance(
-        destination.base_price, (Real, Decimal)
-    ):
-        raise DestinationValidationError(
-            "El precio base debe ser un número válido."
-        )
+    price = destination.base_price
+    if isinstance(price, bool) or not isinstance(price, (int, float, Decimal)):
+        raise DestinationValidationError("El precio base debe ser un número válido.")
 
     try:
-        price = Decimal(str(destination.base_price))
+        price = Decimal(str(price))
         if not price.is_finite() or price < 0:
             raise DestinationValidationError(
                 "El precio base debe ser un número finito no negativo."
@@ -135,7 +138,7 @@ def _validate_destination(destination, require_id=False):
             )
     except InvalidOperation as error:
         raise DestinationValidationError(
-            "El precio base debe ser un número válido con hasta dos decimales."
+            "El precio base debe ser un número válido."
         ) from error
 
 
@@ -157,22 +160,14 @@ def create_destination(destination):
         INSERT INTO destination (name, country, description, base_price, status)
         VALUES ({placeholder}, {placeholder}, {placeholder}, {placeholder}, {placeholder})
     """
-
-    with _database_connection() as connection:
-        cursor = connection.cursor()
-        cursor.execute(
-            query,
-            (
-                destination.name,
-                destination.country,
-                destination.description,
-                float(Decimal(str(destination.base_price))),
-                destination.status,
-            ),
-        )
-        destination_id = cursor.lastrowid
-
-    destination.destination_id = destination_id
+    values = (
+        destination.name,
+        destination.country,
+        destination.description,
+        float(destination.base_price),
+        destination.status,
+    )
+    destination.destination_id = _execute_query(query, values, "last_id")
     return destination
 
 
@@ -184,11 +179,7 @@ def get_destination_by_id(destination_id):
         FROM destination
         WHERE destination_id = {placeholder}
     """
-
-    with _database_connection() as connection:
-        cursor = connection.cursor()
-        cursor.execute(query, (destination_id,))
-        row = cursor.fetchone()
+    row = _execute_query(query, (destination_id,), "one")
 
     if row is None:
         raise DestinationNotFoundError(
@@ -203,17 +194,12 @@ def get_all_destinations():
         FROM destination
         ORDER BY destination_id
     """
-
-    with _database_connection() as connection:
-        cursor = connection.cursor()
-        cursor.execute(query)
-        rows = cursor.fetchall()
-
+    rows = _execute_query(query, result_type="all")
     return [_destination_from_row(row) for row in rows]
 
 
 def update_destination(destination):
-    _validate_destination(destination, require_id=True)
+    _validate_destination(destination, check_id=True)
     placeholder = prefix_sql()
     query = f"""
         UPDATE destination
@@ -224,29 +210,18 @@ def update_destination(destination):
             status = {placeholder}
         WHERE destination_id = {placeholder}
     """
+    values = (
+        destination.name,
+        destination.country,
+        destination.description,
+        float(destination.base_price),
+        destination.status,
+        destination.destination_id,
+    )
+    changed_rows = _execute_query(query, values)
 
-    with _database_connection() as connection:
-        cursor = connection.cursor()
-        cursor.execute(
-            query,
-            (
-                destination.name,
-                destination.country,
-                destination.description,
-                float(Decimal(str(destination.base_price))),
-                destination.status,
-                destination.destination_id,
-            ),
-        )
-        if cursor.rowcount == 0:
-            cursor.execute(
-                f"SELECT 1 FROM destination WHERE destination_id = {placeholder}",
-                (destination.destination_id,),
-            )
-            if cursor.fetchone() is None:
-                raise DestinationNotFoundError(
-                    f"No se encontró el destino con ID {destination.destination_id}."
-                )
+    if changed_rows == 0:
+        get_destination_by_id(destination.destination_id)
 
     return destination
 
@@ -255,11 +230,9 @@ def delete_destination(destination_id):
     _validate_id(destination_id)
     placeholder = prefix_sql()
     query = f"DELETE FROM destination WHERE destination_id = {placeholder}"
+    deleted_rows = _execute_query(query, (destination_id,))
 
-    with _database_connection() as connection:
-        cursor = connection.cursor()
-        cursor.execute(query, (destination_id,))
-        if cursor.rowcount == 0:
-            raise DestinationNotFoundError(
-                f"No se encontró el destino con ID {destination_id}."
-            )
+    if deleted_rows == 0:
+        raise DestinationNotFoundError(
+            f"No se encontró el destino con ID {destination_id}."
+        )
