@@ -7,3 +7,4 @@ Copilot:
 -Se uso el autocompletado de codigo
 -Se uso para actualizar el README.md
 -Se uso para mejorar el CRUD
+-Arreglo de Bugs
