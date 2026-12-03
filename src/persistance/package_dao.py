@@ -208,7 +208,7 @@ def get_package_by_id(package_id):
         cursor.execute(
             f"""
             SELECT package_id, name, start_date, end_date, total_spots,
-                   available_spots, tax_pct, additional_fees, total_cost
+                available_spots, tax_pct, additional_fees, total_cost
             FROM package
             WHERE package_id = {placeholder}
             """,

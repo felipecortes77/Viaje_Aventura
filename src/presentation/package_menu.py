@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from domain.package import Package
+from presentation.menu_input import MenuExit, read_menu_input
 from persistance.destination_dao import (
     DestinationPersistenceError,
     get_all_destinations,
@@ -17,7 +18,7 @@ from persistance.package_dao import (
 
 def _read_date(label):
     while True:
-        value = input(f"{label} (AAAA-MM-DD): ").strip()
+        value = read_menu_input(f"{label} (AAAA-MM-DD)").strip()
         try:
             return date.fromisoformat(value)
         except ValueError:
@@ -27,7 +28,7 @@ def _read_date(label):
 def _read_integer(label, minimum=0):
     while True:
         try:
-            value = int(input(f"{label}: "))
+            value = int(read_menu_input(label))
             if value < minimum:
                 print(f"El valor debe ser igual o mayor que {minimum}.")
             else:
@@ -39,7 +40,7 @@ def _read_integer(label, minimum=0):
 def _read_decimal(label):
     while True:
         try:
-            return Decimal(input(f"{label}: ").strip())
+            return Decimal(read_menu_input(label).strip())
         except InvalidOperation:
             print("Ingresa un monto numérico válido.")
 
@@ -57,13 +58,13 @@ def _create_package():
             f"({destination.country}) - ${destination.base_price:.2f}"
         )
 
-    name = input("Nombre del paquete: ").strip()
+    name = read_menu_input("Nombre del paquete").strip()
     start_date = _read_date("Fecha de inicio")
     end_date = _read_date("Fecha de término")
     total_spots = _read_integer("Cupos totales", 1)
     tax_pct = _read_decimal("Impuesto en porcentaje")
     additional_fees = _read_decimal("Cargos adicionales")
-    raw_ids = input("IDs de destinos separados por coma: ")
+    raw_ids = read_menu_input("IDs de destinos separados por coma")
     try:
         destination_ids = []
         for value in raw_ids.split(","):
@@ -124,7 +125,7 @@ def package_menu():
             "3. Consultar disponibilidad por fecha\n"
             "0. Volver"
         )
-        option = input("Selecciona una opción: ").strip()
+        option = input("Selecciona una opción (0 para salir): ").strip()
         if option == "0":
             return
         try:
@@ -138,6 +139,9 @@ def package_menu():
                 print("Opción no válida.")
         except (PackageValidationError, TypeError, ValueError) as error:
             print(f"Datos inválidos: {error}")
+        except MenuExit:
+            print("Volviendo al menú de administración.")
+            return
         except DestinationPersistenceError as error:
             print(f"Error al consultar los destinos: {error}")
         except PackageError as error:
