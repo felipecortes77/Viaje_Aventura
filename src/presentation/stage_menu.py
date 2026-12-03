@@ -1,4 +1,5 @@
 from persistance.package_dao import PackageError, get_all_packages
+from presentation.menu_input import MenuExit, read_menu_input
 from persistance.package_destination_dao import (
     PackageDestinationDAO,
     PackageDestinationError,
@@ -17,22 +18,20 @@ def _status_in_spanish(status):
 
 def _read_id():
     while True:
-        value = input("ID del paquete: ").strip()
+        value = read_menu_input("ID del paquete").strip()
         try:
             package_id = int(value)
-            if package_id >= 0:
+            if package_id > 0:
                 return package_id
-            print("El ID no puede ser negativo.")
+            print("El ID debe ser mayor que cero.")
         except ValueError:
             print("Ingresa un ID numérico válido.")
 
 
 def _select_status():
-    print("1. Pendiente\n2. En curso\n3. Completada\n0. Volver a paquetes")
+    print("1. Pendiente\n2. En curso\n3. Completada")
     while True:
-        option = input("Selecciona el nuevo estado: ").strip()
-        if option == "0":
-            return None
+        option = read_menu_input("Selecciona el nuevo estado").strip()
         if option == "1":
             return "pending"
         if option == "2":
@@ -76,10 +75,12 @@ def stage_menu(admin_user):
         print("\n=== Paquetes ===")
         for package in packages:
             print(f"{package.package_id}. {package.name}")
-        print("0. Volver al menú de administración")
+        print("Ingresa 0 en cualquier momento para volver al menú de administración.")
 
-        package_id = _read_id()
-        if package_id == 0:
+        try:
+            package_id = _read_id()
+        except MenuExit:
+            print("Volviendo al menú de administración.")
             return
 
         try:
@@ -95,10 +96,8 @@ def stage_menu(admin_user):
                     f"| Estado actual: {_status_in_spanish(stage.status)}"
                 )
             destination_id = int(
-                input("ID del destino que actualizarás (0 para volver): ")
+                read_menu_input("ID del destino que actualizarás")
             )
-            if destination_id == 0:
-                continue
             selected_stage = None
             for stage in stages:
                 if stage.destination_id == destination_id:
@@ -115,8 +114,6 @@ def stage_menu(admin_user):
                 selected_stage.destination_id,
             )
             new_status = _select_status()
-            if new_status is None:
-                continue
             package_destination_dao.update_status(
                 package_id,
                 selected_stage.destination_id,
@@ -131,6 +128,9 @@ def stage_menu(admin_user):
             )
         except (ValueError, TypeError) as error:
             print(f"Datos inválidos: {error}")
+        except MenuExit:
+            print("Volviendo al menú de administración.")
+            return
         except PackageDestinationError as error:
             print(f"Error al actualizar la etapa: {error}")
         except PackageError as error:
