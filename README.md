@@ -20,6 +20,8 @@ clientes y gestionar reservas.
   responsable e historial visible para el cliente.
 - Consulta administrativa de reservas y pasajeros, con filtros por paquete,
   fechas del viaje y estado de la reserva.
+- Consulta administrativa de las fichas de usuarios, incluyendo ID, nombre,
+  correo, fecha de registro y rol.
 - Consulta del historial de reservas, pasajeros y etapas del viaje.
 - Persistencia configurable para SQLite o MySQL/MariaDB.
 
@@ -146,8 +148,9 @@ Para crear las tablas, cargar los roles y usuarios iniciales, e iniciar sesión:
 python src\main.py
 ```
 
-El administrador puede gestionar destinos y paquetes, y actualizar las etapas
-de los viajes. Los clientes pueden consultar paquetes y disponibilidad,
+El administrador puede gestionar destinos y paquetes, actualizar las etapas
+de los viajes, consultar reservas y ver las fichas de usuarios. Los clientes
+pueden consultar paquetes y disponibilidad,
 reservar cupos indicando los nombres de sus pasajeros y revisar el historial
 de reservas y etapas. Selecciona `0` en el menú correspondiente para cerrar
 sesión o salir.

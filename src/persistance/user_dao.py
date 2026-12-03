@@ -142,6 +142,25 @@ class UserDAO:
         finally:
             connection.close()
 
+    def update_role(self, user_id: int, role_id: int) -> bool:
+        placeholder = prefix_sql()
+        connection = open_connection()
+        try:
+            cursor = connection.cursor()
+            cursor.execute(
+                f"UPDATE user SET role_id = {placeholder} "
+                f"WHERE user_id = {placeholder}",
+                (role_id, user_id),
+            )
+            updated = cursor.rowcount > 0
+            connection.commit()
+            return updated
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
     def delete(self, user_id: int) -> bool:
         placeholder = prefix_sql()
         connection = open_connection()
