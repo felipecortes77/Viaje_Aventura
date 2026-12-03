@@ -1,24 +1,27 @@
 # Viajes Aventura
 
-Proyecto para apoyar la gestión de reservas turísticas de **Viajes Aventura**.
-Incluye el esquema de base de datos, clases de dominio y operaciones de
-persistencia para algunas entidades del sistema.
+Aplicación de consola para administrar destinos y paquetes turísticos, registrar
+clientes y gestionar reservas.
 
-## Estado actual
+## Funcionalidades
 
-El proyecto incluye:
-
-- Conexión configurable para SQLite o MySQL/MariaDB.
-- Creación de tablas para roles, usuarios, destinos, paquetes y reservas.
-- Clases de dominio para roles, usuarios, destinos, paquetes, reservas y la
-  relación entre paquetes y destinos.
-- Operaciones CRUD para roles, usuarios y destinos.
-- Un menú de consola para crear, listar, buscar, actualizar y eliminar destinos.
-  La eliminación solicita confirmación antes de borrar.
-
-Los menús para usuarios, roles, paquetes y reservas todavía están pendientes.
-También falta completar las operaciones de persistencia para paquetes, reservas
-y la relación entre paquetes y destinos.
+- Inicio y cierre de sesión para administradores y clientes.
+- Registro de clientes con validación de datos y contraseñas cifradas.
+- Administración de destinos: crear, listar, buscar, modificar y eliminar.
+- Filtros de destinos por país y estado.
+- Confirmación antes de eliminar un destino; se bloquea si tiene reservas
+  vigentes.
+- Administración de paquetes con uno o más destinos, fechas, cupos, impuestos y
+  cargos adicionales.
+- Cálculo del costo del paquete y consulta de cupos disponibles para una fecha.
+- Reserva de paquetes con pasajeros identificados, código de confirmación y
+  descuento transaccional de cupos.
+- Actualización de etapas del viaje por parte del administrador, con fecha,
+  responsable e historial visible para el cliente.
+- Consulta administrativa de reservas y pasajeros, con filtros por paquete,
+  fechas del viaje y estado de la reserva.
+- Consulta del historial de reservas, pasajeros y etapas del viaje.
+- Persistencia configurable para SQLite o MySQL/MariaDB.
 
 ## Estructura del proyecto
 
@@ -30,32 +33,42 @@ Viaje_Aventura/
 ├── docs/
 │   ├── Modelo fisico y requerimientos.pdf
 │   └── ia.txt
-└── src/
-    ├── main.py
-    ├── domain/
-    │   ├── booking.py
-    │   ├── destination.py
-    │   ├── package.py
-    │   ├── package_destination.py
-    │   ├── role.py
-    │   └── user.py
-    ├── persistance/
-    │   ├── booking_dao.py
-    │   ├── connection.py
-    │   ├── create_db.py
-    │   ├── destination_dao.py
-    │   ├── package_dao.py
-    │   ├── package_destination_dao.py
-    │   ├── role_dao.py
-    │   ├── seed_db.py
-    │   └── user_dao.py
-    └── presentation/
-        └── destination_menu.py
+├── src/
+│   ├── main.py
+│   ├── domain/
+│   │   ├── booking.py
+│   │   ├── destination.py
+│   │   ├── package.py
+│   │   ├── package_destination.py
+│   │   ├── role.py
+│   │   └── user.py
+│   ├── persistance/
+│   │   ├── auth_service.py
+│   │   ├── booking_dao.py
+│   │   ├── connection.py
+│   │   ├── create_db.py
+│   │   ├── destination_dao.py
+│   │   ├── package_dao.py
+│   │   ├── package_destination_dao.py
+│   │   ├── role_dao.py
+│   │   ├── seed_db.py
+│   │   └── user_dao.py
+│   └── presentation/
+│       ├── admin_menu.py
+│       ├── destination_menu.py
+│       ├── login_menu.py
+│       ├── package_menu.py
+│       ├── reservation_menu.py
+│       ├── stage_menu.py
+│       └── user_menu.py
+└── tests/
+    ├── __init__.py
+    └── test_acceptance_flows.py
 ```
 
 ## Modelo de datos
 
-El esquema de `src/persistance/create_db.py` crea estas seis tablas:
+El esquema de `src/persistance/create_db.py` crea estas ocho tablas:
 
 | Tabla | Propósito |
 | --- | --- |
@@ -65,6 +78,8 @@ El esquema de `src/persistance/create_db.py` crea estas seis tablas:
 | `package` | Nombre, fechas, cupos, impuestos, cargos adicionales y costo total. |
 | `package_destination` | Destinos incluidos en paquetes, con lugar, fechas de visita y estado. |
 | `booking` | Usuario, paquete, código, cantidad de cupos, costo, fecha y estado de la reserva. |
+| `booking_passenger` | Pasajeros asociados a cada reserva. |
+| `package_destination_history` | Cambios de estado de las etapas, con fecha y administrador responsable. |
 
 Las claves foráneas mantienen la relación entre usuarios y roles, paquetes y
 destinos, y reservas con sus usuarios y paquetes.
@@ -125,20 +140,30 @@ utiliza `ecotech.db`.
 
 ## Ejecución
 
-Para crear las tablas e iniciar el menú de destinos:
+Para crear las tablas, cargar los roles y usuarios iniciales, e iniciar sesión:
 
 ```powershell
 python src\main.py
 ```
 
-En el menú puedes crear, listar, buscar, actualizar y eliminar destinos.
-Selecciona `0` para salir. Antes de eliminar un destino, el programa pide
-confirmación.
+El administrador puede gestionar destinos y paquetes, y actualizar las etapas
+de los viajes. Los clientes pueden consultar paquetes y disponibilidad,
+reservar cupos indicando los nombres de sus pasajeros y revisar el historial
+de reservas y etapas. Selecciona `0` en el menú correspondiente para cerrar
+sesión o salir.
 
 También puedes crear o comprobar el esquema sin abrir el menú:
 
 ```powershell
 python src\persistance\create_db.py
+```
+
+## Pruebas
+
+Ejecuta las pruebas de los flujos de aceptación con:
+
+```powershell
+python -m unittest discover -s tests -v
 ```
 
 ## Trabajo con ramas

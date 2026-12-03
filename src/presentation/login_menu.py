@@ -1,34 +1,59 @@
-from persistance.user_dao import UserDAO
-import bcrypt
 import getpass
-import os
+
+from persistance.auth_service import (
+    AuthenticationError,
+    AuthenticationPersistenceError,
+    AuthenticationValidationError,
+    authenticate_user,
+    register_user,
+)
+
+
+def _register():
+    name = input("Nombre: ").strip()
+    email = input("Correo electrónico: ").strip()
+    password = getpass.getpass("Contraseña: ")
+    user = register_user(name, email, password)
+    print(f"Cuenta creada correctamente para {user.name}.")
+
+
+def _login():
+    email = input("Correo electrónico: ").strip()
+    password = getpass.getpass("Contraseña: ")
+    user = authenticate_user(email, password)
+    if user is None:
+        print("Correo electrónico o contraseña incorrectos.")
+        return None
+    print(f"Bienvenido, {user.name}.")
+    return user
+
 
 def login_menu():
     while True:
-        print("=== Menú de Inicio de Sesión ===")
-        email = input("Ingrese su correo electrónico: ")
-        password = getpass.getpass("Ingrese su contraseña: ")
+        print(
+            "\n=== Viajes Aventura ===\n"
+            "1. Iniciar sesión\n"
+            "2. Registrar cliente\n"
+            "0. Salir"
+        )
+        option = input("Selecciona una opción: ").strip()
 
-        user_dao = UserDAO()
-        user = user_dao.get_by_email(email)
+        if option == "0":
+            return None
+        if option not in ("1", "2"):
+            print("Opción no válida.")
+            continue
 
-        if user is None or not bcrypt.checkpw(
-            password.encode("utf-8"),
-            user.password_hash.encode("utf-8"),
-        ):
-            print("Correo electrónico o contraseña incorrectos.")
-            print("0. Intentar de nuevo")
-            print("1. Salir")
-            input_option = input("Seleccione una opción: ")
-            if input_option == "1":
-                print("Saliendo...")
-                os.system("cls" if os.name == "nt" else "clear")
-                return None
-            if input_option != "0":
-                print("Opción no válida. Intente de nuevo.")
+        try:
+            if option == "1":
+                user = _login()
+                if user is not None:
+                    return user
             else:
-                os.system("cls" if os.name == "nt" else "clear")
-                continue
-
-        print(f"Bienvenido, {user.name}!")
-        return user
+                _register()
+        except AuthenticationValidationError as error:
+            print(f"Datos inválidos: {error}")
+        except AuthenticationPersistenceError as error:
+            print(f"Error de base de datos: {error}")
+        except AuthenticationError as error:
+            print(f"No se pudo completar la operación: {error}")

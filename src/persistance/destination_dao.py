@@ -1,5 +1,5 @@
 import sqlite3
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 import pymysql
 
@@ -117,6 +117,10 @@ def _validate_destination(destination, check_id=False):
         raise DestinationValidationError(
             "La descripción debe ser texto o estar vacía."
         )
+    if destination.status.strip().lower() not in ("active", "inactive"):
+        raise DestinationValidationError(
+            "El estado del destino debe ser activo o inactivo."
+        )
 
     price = destination.base_price
     if isinstance(price, bool) or not isinstance(price, (int, float, Decimal)):
@@ -165,7 +169,7 @@ def create_destination(destination):
         destination.country,
         destination.description,
         float(destination.base_price),
-        destination.status,
+        destination.status.strip().lower(),
     )
     destination.destination_id = _execute_query(query, values, "last_id")
     return destination
@@ -188,14 +192,34 @@ def get_destination_by_id(destination_id):
     return _destination_from_row(row)
 
 
-def get_all_destinations():
+def get_all_destinations(country=None, status=None):
+    conditions = []
+    values = []
+    placeholder = prefix_sql()
+
+    if country is not None and not isinstance(country, str):
+        raise DestinationValidationError("El filtro de país debe ser texto.")
+    if country and country.strip():
+        conditions.append(f"LOWER(country) = LOWER({placeholder})")
+        values.append(country.strip())
+    if status is not None and not isinstance(status, str):
+        raise DestinationValidationError("El filtro de estado debe ser texto.")
+    if status and status.strip():
+        conditions.append(f"LOWER(status) = LOWER({placeholder})")
+        values.append(status.strip())
+
     query = """
         SELECT destination_id, name, country, description, base_price, status
         FROM destination
-        ORDER BY destination_id
     """
-    rows = _execute_query(query, result_type="all")
-    return [_destination_from_row(row) for row in rows]
+    if conditions:
+        query += " WHERE " + " AND ".join(conditions)
+    query += " ORDER BY destination_id"
+    rows = _execute_query(query, tuple(values), "all")
+    destinations = []
+    for row in rows:
+        destinations.append(_destination_from_row(row))
+    return destinations
 
 
 def update_destination(destination):
@@ -215,7 +239,7 @@ def update_destination(destination):
         destination.country,
         destination.description,
         float(destination.base_price),
-        destination.status,
+        destination.status.strip().lower(),
         destination.destination_id,
     )
     changed_rows = _execute_query(query, values)
@@ -229,10 +253,104 @@ def update_destination(destination):
 def delete_destination(destination_id):
     _validate_id(destination_id)
     placeholder = prefix_sql()
-    query = f"DELETE FROM destination WHERE destination_id = {placeholder}"
-    deleted_rows = _execute_query(query, (destination_id,))
+    connection = None
 
-    if deleted_rows == 0:
-        raise DestinationNotFoundError(
-            f"No se encontró el destino con ID {destination_id}."
+    try:
+        connection = open_connection()
+        cursor = connection.cursor()
+        cursor.execute(
+            f"""
+            SELECT d.destination_id
+            FROM destination d
+            WHERE d.destination_id = {placeholder}
+            """,
+            (destination_id,),
         )
+        if cursor.fetchone() is None:
+            raise DestinationNotFoundError(
+                f"No se encontró el destino con ID {destination_id}."
+            )
+
+        cursor.execute(
+            f"""
+            SELECT b.booking_id
+            FROM booking b
+            JOIN package p ON p.package_id = b.package_id
+            JOIN package_destination pd ON pd.package_id = p.package_id
+            WHERE pd.destination_id = {placeholder}
+              AND LOWER(b.status) NOT IN ('cancelled', 'canceled')
+              AND p.end_date >= CURRENT_DATE
+            LIMIT 1
+            """,
+            (destination_id,),
+        )
+        if cursor.fetchone() is not None:
+            raise DestinationInUseError(
+                "No se puede eliminar el destino porque tiene reservas vigentes."
+            )
+
+        cursor.execute(
+            f"""
+            SELECT p.package_id, p.tax_pct, p.additional_fees
+            FROM package p
+            JOIN package_destination pd ON pd.package_id = p.package_id
+            WHERE pd.destination_id = {placeholder}
+            """,
+            (destination_id,),
+        )
+        affected_packages = cursor.fetchall()
+        cursor.execute(
+            f"DELETE FROM package_destination WHERE destination_id = {placeholder}",
+            (destination_id,),
+        )
+
+        for package_id, tax_pct, additional_fees in affected_packages:
+            cursor.execute(
+                f"""
+                SELECT SUM(d.base_price)
+                FROM destination d
+                JOIN package_destination pd ON pd.destination_id = d.destination_id
+                WHERE pd.package_id = {placeholder}
+                """,
+                (package_id,),
+            )
+            destination_total = cursor.fetchone()[0]
+            if destination_total is None:
+                cursor.execute(
+                    f"""
+                    UPDATE package SET available_spots = 0, total_cost = 0
+                    WHERE package_id = {placeholder}
+                    """,
+                    (package_id,),
+                )
+            else:
+                subtotal = Decimal(str(destination_total)) + Decimal(
+                    str(additional_fees or 0)
+                )
+                total = (
+                    subtotal
+                    * (Decimal("1") + Decimal(str(tax_pct)) / Decimal("100"))
+                ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                cursor.execute(
+                    f"UPDATE package SET total_cost = {placeholder} WHERE package_id = {placeholder}",
+                    (float(total), package_id),
+                )
+
+        cursor.execute(
+            f"DELETE FROM destination WHERE destination_id = {placeholder}",
+            (destination_id,),
+        )
+        connection.commit()
+    except DestinationError:
+        if connection is not None:
+            connection.rollback()
+        raise
+    except (sqlite3.Error, pymysql.MySQLError) as error:
+        if connection is not None:
+            connection.rollback()
+        raise DestinationPersistenceError(
+            "Ocurrió un error al eliminar el destino."
+        ) from error
+    finally:
+        if connection is not None:
+            connection.close()

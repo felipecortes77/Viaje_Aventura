@@ -201,10 +201,9 @@ class Package:
         self._destinations.append(stop)
 
     def calculate_total(self) -> Decimal:
-        subtotal = sum(
-            (Decimal(str(destination.base_price)) for destination in self._destinations),
-            Decimal("0"),
-        )
+        subtotal = Decimal("0")
+        for destination in self._destinations:
+            subtotal += Decimal(str(destination.base_price))
         subtotal += self.additional_fees
         total = subtotal * (Decimal("1") + self.tax_pct / Decimal("100"))
         self.total_cost = total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)

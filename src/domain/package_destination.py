@@ -91,8 +91,11 @@ class PackageDestination:
         value = value.strip()
         if not value:
             raise ValueError("El estado es obligatorio.")
-        if len(value) > 20:
-            raise ValueError("El estado no puede superar 20 caracteres.")
+        value = value.lower()
+        if value not in ("pending", "in_progress", "completed"):
+            raise ValueError(
+                "El estado debe ser pendiente, en curso o completado."
+            )
         self._status = value
 
     @staticmethod
