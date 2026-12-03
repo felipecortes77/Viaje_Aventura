@@ -37,7 +37,9 @@ class RoleDAO:
                 (role_id,),
             )
             row = cursor.fetchone()
-            return self._to_role(row) if row is not None else None
+            if row is None:
+                return None
+            return self._to_role(row)
         finally:
             connection.close()
 
@@ -51,7 +53,9 @@ class RoleDAO:
                 (name,),
             )
             row = cursor.fetchone()
-            return self._to_role(row) if row is not None else None
+            if row is None:
+                return None
+            return self._to_role(row)
         finally:
             connection.close()
 
@@ -60,7 +64,10 @@ class RoleDAO:
         try:
             cursor = connection.cursor()
             cursor.execute("SELECT role_id, name, description FROM role ORDER BY role_id")
-            return [self._to_role(row) for row in cursor.fetchall()]
+            roles = []
+            for row in cursor.fetchall():
+                roles.append(self._to_role(row))
+            return roles
         finally:
             connection.close()
 

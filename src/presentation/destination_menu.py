@@ -1,3 +1,5 @@
+import os
+
 from domain.destination import Destination
 from persistance.destination_dao import (
     DestinationInUseError,
@@ -10,7 +12,7 @@ from persistance.destination_dao import (
     get_destination_by_id,
     update_destination,
 )
-import os
+
 
 def _read_id():
     while True:
@@ -46,7 +48,15 @@ def _read_destination_fields():
         except ValueError:
             print("Ingresa un precio numérico válido.")
 
-    status = _read_required_text("Estado", 10)
+    while True:
+        status = input("Estado (activo/inactivo): ").strip().lower()
+        if status in ("activo", "active"):
+            status = "active"
+            break
+        if status in ("inactivo", "inactive"):
+            status = "inactive"
+            break
+        print("El estado debe ser activo o inactivo.")
     return name, country, description, base_price, status
 
 
@@ -69,9 +79,11 @@ def _create():
 
 
 def _list():
-    destinations = get_all_destinations()
+    country = input("Filtrar por país (Enter para todos): ").strip()
+    status = input("Filtrar por estado (Enter para todos): ").strip()
+    destinations = get_all_destinations(country or None, status or None)
     if not destinations:
-        print("No hay destinos registrados.")
+        print("No se encontraron destinos con esos filtros.")
         return
     for destination in destinations:
         _show_destination(destination)
@@ -109,14 +121,6 @@ def _delete():
 
 
 def run_destination_menu():
-    actions = {
-        "1": _create,
-        "2": _list,
-        "3": _search,
-        "4": _update,
-        "5": _delete,
-    }
-
     while True:
         print(
             "\n=== Menú de destinos ===\n"
@@ -129,16 +133,25 @@ def run_destination_menu():
         )
         option = input("Selecciona una opción: ").strip()
         if option == "0":
-            os.system("cls" if os.name == "nt" else "clear")
+            if os.name == "nt":
+                os.system("cls")
+            else:
+                os.system("clear")
             return
 
-        action = actions.get(option)
-        if action is None:
-            print("Opción no válida.")
-            continue
-
         try:
-            action()
+            if option == "1":
+                _create()
+            elif option == "2":
+                _list()
+            elif option == "3":
+                _search()
+            elif option == "4":
+                _update()
+            elif option == "5":
+                _delete()
+            else:
+                print("Opción no válida.")
         except DestinationValidationError as error:
             print(f"Datos inválidos: {error}")
         except DestinationNotFoundError as error:

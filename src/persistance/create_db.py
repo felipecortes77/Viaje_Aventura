@@ -78,6 +78,26 @@ def create_tables():
                     FOREIGN KEY (package_id) REFERENCES package(package_id)
                 )
             '''
+            sql_booking_passenger = '''
+                CREATE TABLE IF NOT EXISTS booking_passenger (
+                    passenger_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    booking_id INTEGER NOT NULL,
+                    name TEXT NOT NULL,
+                    FOREIGN KEY (booking_id) REFERENCES booking(booking_id)
+                )
+            '''
+            sql_package_destination_history = '''
+                CREATE TABLE IF NOT EXISTS package_destination_history (
+                    history_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    package_id INTEGER NOT NULL,
+                    destination_id INTEGER NOT NULL,
+                    previous_status TEXT NOT NULL,
+                    new_status TEXT NOT NULL,
+                    changed_at DATETIME NOT NULL,
+                    admin_user_id INTEGER NOT NULL,
+                    FOREIGN KEY (admin_user_id) REFERENCES user(user_id)
+                )
+            '''
         else:
             sql_role = '''
                 CREATE TABLE IF NOT EXISTS role (
@@ -147,6 +167,26 @@ def create_tables():
                     FOREIGN KEY (package_id) REFERENCES package(package_id)
                 )
             '''
+            sql_booking_passenger = '''
+                CREATE TABLE IF NOT EXISTS booking_passenger (
+                    passenger_id INT PRIMARY KEY AUTO_INCREMENT,
+                    booking_id INT NOT NULL,
+                    name VARCHAR(100) NOT NULL,
+                    FOREIGN KEY (booking_id) REFERENCES booking(booking_id)
+                )
+            '''
+            sql_package_destination_history = '''
+                CREATE TABLE IF NOT EXISTS package_destination_history (
+                    history_id INT PRIMARY KEY AUTO_INCREMENT,
+                    package_id INT NOT NULL,
+                    destination_id INT NOT NULL,
+                    previous_status VARCHAR(20) NOT NULL,
+                    new_status VARCHAR(20) NOT NULL,
+                    changed_at DATETIME NOT NULL,
+                    admin_user_id INT NOT NULL,
+                    FOREIGN KEY (admin_user_id) REFERENCES user(user_id)
+                )
+            '''
 
         cursor.execute(sql_role)
         cursor.execute(sql_user)
@@ -154,6 +194,15 @@ def create_tables():
         cursor.execute(sql_destination)
         cursor.execute(sql_package_destination)
         cursor.execute(sql_booking)
+        cursor.execute(sql_booking_passenger)
+        cursor.execute(sql_package_destination_history)
+        cursor.execute(
+            """
+            UPDATE package_destination
+            SET status = 'pending'
+            WHERE status = 'planned'
+            """
+        )
 
         connection.commit()
 

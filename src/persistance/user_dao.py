@@ -60,7 +60,9 @@ class UserDAO:
                 (user_id,),
             )
             row = cursor.fetchone()
-            return self._to_user(row) if row is not None else None
+            if row is None:
+                return None
+            return self._to_user(row)
         finally:
             connection.close()
 
@@ -74,7 +76,10 @@ class UserDAO:
                 f"FROM user WHERE role_id = {placeholder}",
                 (role_id,),
             )
-            return [self._to_user(row) for row in cursor.fetchall()]
+            users = []
+            for row in cursor.fetchall():
+                users.append(self._to_user(row))
+            return users
         finally:
             connection.close()
 
@@ -89,7 +94,9 @@ class UserDAO:
                 (email,),
             )
             row = cursor.fetchone()
-            return self._to_user(row) if row is not None else None
+            if row is None:
+                return None
+            return self._to_user(row)
         finally:
             connection.close()
 
@@ -101,7 +108,10 @@ class UserDAO:
                 "SELECT user_id, role_id, name, email, password_hash, registration_date "
                 "FROM user ORDER BY user_id"
             )
-            return [self._to_user(row) for row in cursor.fetchall()]
+            users = []
+            for row in cursor.fetchall():
+                users.append(self._to_user(row))
+            return users
         finally:
             connection.close()
 
