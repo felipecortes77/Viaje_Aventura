@@ -1,5 +1,6 @@
 from datetime import date
 
+from presentation.menu_input import MenuExit, read_menu_input
 from persistance.booking_dao import (
     BookingError,
     BookingValidationError,
@@ -32,7 +33,7 @@ def _status_in_spanish(status):
 def _read_integer(label, minimum=1):
     while True:
         try:
-            value = int(input(f"{label}: "))
+            value = int(read_menu_input(label))
             if value < minimum:
                 print(f"Ingresa un número igual o mayor que {minimum}.")
             else:
@@ -43,7 +44,7 @@ def _read_integer(label, minimum=1):
 
 def _read_date():
     while True:
-        value = input("Fecha del paquete (AAAA-MM-DD): ").strip()
+        value = read_menu_input("Fecha del paquete (AAAA-MM-DD)").strip()
         try:
             return date.fromisoformat(value)
         except ValueError:
@@ -88,14 +89,14 @@ def _book_package(user):
     quantity = _read_integer("Cantidad de cupos")
     passengers = []
     for passenger_number in range(1, quantity + 1):
-        passenger_name = input(
-            f"Nombre completo del pasajero {passenger_number}: "
+        passenger_name = read_menu_input(
+            f"Nombre completo del pasajero {passenger_number}"
         ).strip()
         passengers.append(passenger_name)
 
-    confirmation = input(
+    confirmation = read_menu_input(
         f"¿Confirmas la reserva de {quantity} cupo(s) para "
-        f"{', '.join(passengers)}? (s/n): "
+        f"{', '.join(passengers)}? (s/n)"
     ).strip().lower()
     if confirmation not in ("s", "si", "sí"):
         print("Reserva cancelada.")
@@ -157,7 +158,7 @@ def user_menu(user):
             "4. Consultar historial de reservas\n"
             "0. Cerrar sesión"
         )
-        option = input("Selecciona una opción: ").strip()
+        option = input("Selecciona una opción (0 para salir): ").strip()
         if option == "0":
             print("Sesión cerrada.")
             return
@@ -180,5 +181,8 @@ def user_menu(user):
             ValueError,
         ) as error:
             print(f"No se pudo completar la operación: {error}")
+        except MenuExit:
+            print("Sesión cerrada.")
+            return
         except (BookingError, PackageError, PackageDestinationError) as error:
             print(f"Error de base de datos: {error}")

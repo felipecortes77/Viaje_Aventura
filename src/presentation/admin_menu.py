@@ -14,7 +14,7 @@ def admin_menu(admin_user):
         print("4. Consultar reservas y pasajeros")
         print("0. Salir")
 
-        choice = input("Selecciona una opción: ")
+        choice = input("Selecciona una opción (0 para salir): ")
 
         if choice == "1":
             run_destination_menu()

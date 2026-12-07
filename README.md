@@ -57,13 +57,11 @@ Viaje_Aventura/
 │       ├── admin_menu.py
 │       ├── destination_menu.py
 │       ├── login_menu.py
+│       ├── menu_input.py
 │       ├── package_menu.py
 │       ├── reservation_menu.py
 │       ├── stage_menu.py
 │       └── user_menu.py
-└── tests/
-    ├── __init__.py
-    └── test_acceptance_flows.py
 ```
 
 ## Modelo de datos
@@ -150,20 +148,13 @@ El administrador puede gestionar destinos y paquetes, y actualizar las etapas
 de los viajes. Los clientes pueden consultar paquetes y disponibilidad,
 reservar cupos indicando los nombres de sus pasajeros y revisar el historial
 de reservas y etapas. Selecciona `0` en el menú correspondiente para cerrar
-sesión o salir.
+sesión o salir. Durante los formularios también puedes ingresar `0` para
+cancelar y salir del menú actual.
 
 También puedes crear o comprobar el esquema sin abrir el menú:
 
 ```powershell
 python src\persistance\create_db.py
-```
-
-## Pruebas
-
-Ejecuta las pruebas de los flujos de aceptación con:
-
-```powershell
-python -m unittest discover -s tests -v
 ```
 
 ## Trabajo con ramas

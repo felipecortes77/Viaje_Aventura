@@ -1,5 +1,6 @@
 from datetime import date
 
+from presentation.menu_input import MenuExit, read_menu_input
 from persistance.booking_dao import (
     BookingError,
     BookingValidationError,
@@ -18,11 +19,9 @@ def _status_in_spanish(status):
 
 def _read_optional_date(label):
     while True:
-        value = input(
-            f"{label} del viaje (AAAA-MM-DD, Enter para omitir, 0 para volver): "
+        value = read_menu_input(
+            f"{label} del viaje (AAAA-MM-DD, Enter para omitir)"
         ).strip()
-        if value == "0":
-            return 0
         if not value:
             return None
         try:
@@ -44,9 +43,7 @@ def _select_package():
             f"({package.start_date} a {package.end_date})"
         )
     while True:
-        value = input("ID del paquete (Enter para todos, 0 para volver): ").strip()
-        if value == "0":
-            return 0
+        value = read_menu_input("ID del paquete (Enter para todos)").strip()
         if not value:
             return None
         try:
@@ -68,9 +65,7 @@ def _select_status():
         "0. Volver"
     )
     while True:
-        option = input("Selecciona una opción: ").strip()
-        if option == "0":
-            return 0
+        option = read_menu_input("Selecciona una opción").strip()
         if option == "1":
             return None
         if option == "2":
@@ -113,17 +108,9 @@ def reservation_menu():
             return
 
         period_start = _read_optional_date("Fecha inicial")
-        if period_start == 0:
-            return
-
         period_end = _read_optional_date("Fecha final")
-        if period_end == 0:
-            return
 
         status = _select_status()
-        if status == 0:
-            return
-
         records = get_booking_records(
             package_id=package_id,
             period_start=period_start,
@@ -133,5 +120,7 @@ def reservation_menu():
         _show_records(records)
     except BookingValidationError as error:
         print(f"Filtros inválidos: {error}")
+    except MenuExit:
+        print("Volviendo al menú de administración.")
     except (BookingError, PackageError) as error:
         print(f"No se pudieron consultar las reservas: {error}")
