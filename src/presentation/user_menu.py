@@ -181,7 +181,9 @@ def _manage_profile(user):
     )
     if not name and not email and not password:
         print("No se realizaron cambios.")
+        input("Presione enter para continuar")
         return user
+        
 
     updated_user = update_user_profile(
         user,
@@ -190,7 +192,9 @@ def _manage_profile(user):
         password=password or None,
     )
     print("Tu ficha se actualizó correctamente.")
+    input("Presione enter para continuar")
     return updated_user
+    
 
 
 def user_menu(user):

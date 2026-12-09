@@ -19,7 +19,7 @@ def prefix_sql():
 def open_connection():
     engine = get_engine()
     if engine == "sqlite":
-        connection = sqlite3.connect(os.getenv("DB_NAME", "ecotech.db"))
+        connection = sqlite3.connect(os.getenv("DB_NAME", "viajeaventura.db"))
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
 
