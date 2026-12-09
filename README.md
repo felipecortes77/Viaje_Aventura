@@ -99,7 +99,8 @@ para crear y activar el entorno virtual e instalar los requisitos:
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+source .venv/Scripts/activate
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
@@ -108,6 +109,12 @@ En macOS o Linux:
 ```bash
 source .venv/bin/activate
 pip install -r requirements.txt
+```
+
+Para salirse
+
+```powershell
+deactivate
 ```
 
 ## Configuración de la base de datos
@@ -119,7 +126,7 @@ Para SQLite:
 
 ```env
 DB_ENGINE=sqlite
-DB_NAME=ecotech.db
+DB_NAME=viajeaventura.db
 ```
 
 Para MySQL/MariaDB:
@@ -134,7 +141,7 @@ DB_NAME=viajes_aventura
 ```
 
 Si no defines `DB_ENGINE`, se utiliza SQLite. Si tampoco defines `DB_NAME`, se
-utiliza `ecotech.db`.
+utiliza `viajeaventura.db`.
 
 ## Ejecución
 
