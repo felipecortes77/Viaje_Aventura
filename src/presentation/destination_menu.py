@@ -1,7 +1,7 @@
 import os
 
 from domain.destination import Destination
-from presentation.menu_input import MenuExit, read_menu_input
+from presentation.menu_input import MenuExit, clear_terminal, read_menu_input
 from persistance.destination_dao import (
     DestinationInUseError,
     DestinationNotFoundError,
@@ -16,23 +16,29 @@ from persistance.destination_dao import (
 
 
 def _read_id():
+    notice = None
     while True:
         try:
-            destination_id = int(read_menu_input("ID del destino"))
+            destination_id = int(read_menu_input("ID del destino", notice))
+            notice = None
             if destination_id > 0:
                 return destination_id
-            print("El ID debe ser mayor que cero.")
+            notice = "El ID debe ser mayor que cero."
         except ValueError:
-            print("Ingresa un ID numérico válido.")
+            notice = "Ingresa un ID numérico válido."
 
 
 def _read_required_text(label, max_length):
+    notice = None
     while True:
-        value = read_menu_input(label).strip()
+        value = read_menu_input(label, notice).strip()
+        notice = None
         if not value:
-            print(f"El campo {label.lower()} es obligatorio.")
+            notice = f"El campo {label.lower()} es obligatorio."
         elif len(value) > max_length:
-            print(f"El campo {label.lower()} no puede superar {max_length} caracteres.")
+            notice = (
+                f"El campo {label.lower()} no puede superar {max_length} caracteres."
+            )
         else:
             return value
 
@@ -42,23 +48,33 @@ def _read_destination_fields():
     country = _read_required_text("País", 50)
     description = read_menu_input("Descripción (opcional)").strip()
 
+    notice = None
     while True:
         try:
-            base_price = float(read_menu_input("Precio base"))
+            base_price = float(read_menu_input("Precio base", notice))
             break
         except ValueError:
-            print("Ingresa un precio numérico válido.")
+            notice = "Ingresa un precio numérico válido."
 
+    notice = None
     while True:
-        status = read_menu_input("Estado (activo/inactivo)").strip().lower()
+        status = read_menu_input("Estado (activo/inactivo)", notice).strip().lower()
         if status in ("activo", "active"):
             status = "active"
             break
         if status in ("inactivo", "inactive"):
             status = "inactive"
             break
-        print("El estado debe ser activo o inactivo.")
+        notice = "El estado debe ser activo o inactivo."
     return name, country, description, base_price, status
+
+
+def _status_in_spanish(status):
+    if status.lower() == "active":
+        return "Activo"
+    if status.lower() == "inactive":
+        return "Inactivo"
+    return status
 
 
 def _show_destination(destination):
@@ -67,7 +83,7 @@ def _show_destination(destination):
         f"País: {destination.country} | "
         f"Descripción: {destination.description or '-'} | "
         f"Precio base: {destination.base_price:.2f} | "
-        f"Estado: {destination.status}"
+        f"Estado: {_status_in_spanish(destination.status)}"
     )
     read_menu_input("Presiona Enter para continuar")
 
@@ -109,9 +125,10 @@ def _delete():
     destination = get_destination_by_id(_read_id())
     _show_destination(destination)
 
+    notice = None
     while True:
         confirmation = read_menu_input(
-            "¿Confirmas eliminar este destino? (s/n)"
+            "¿Confirmas eliminar este destino? (s/n)", notice
         ).strip().lower()
         if confirmation in ("s", "si", "sí"):
             delete_destination(destination.destination_id)
@@ -120,11 +137,14 @@ def _delete():
         if confirmation in ("n", "no"):
             print("Eliminación cancelada.")
             return
-        print("Respuesta no válida. Escribe 's' para confirmar o 'n' para cancelar.")
+        notice = "Respuesta no válida. Escribe 's' para confirmar o 'n' para cancelar."
 
 
 def run_destination_menu():
+    notice = None
     while True:
+        if notice:
+            clear_terminal()
         print(
             "\n=== Menú de destinos ===\n"
             "1. Crear destino\n"
@@ -134,7 +154,10 @@ def run_destination_menu():
             "5. Eliminar destino\n"
             "0. Salir"
         )
+        if notice:
+            print(notice)
         option = input("Selecciona una opción (0 para salir): ").strip()
+        notice = None
         if option == "0":
             if os.name == "nt":
                 os.system("cls")
@@ -154,15 +177,15 @@ def run_destination_menu():
             elif option == "5":
                 _delete()
             else:
-                print("Opción no válida.")
+                notice = "Opción no válida."
         except DestinationValidationError as error:
-            print(f"Datos inválidos: {error}")
+            notice = f"Datos inválidos: {error}"
         except MenuExit:
             print("Volviendo al menú de administración.")
             return
         except DestinationNotFoundError as error:
-            print(f"Destino no encontrado: {error}")
+            notice = f"Destino no encontrado: {error}"
         except DestinationInUseError as error:
-            print(f"No se puede eliminar el destino: {error}")
+            notice = f"No se puede eliminar el destino: {error}"
         except DestinationPersistenceError as error:
-            print(f"Error de base de datos: {error}")
+            notice = f"Error de base de datos: {error}"

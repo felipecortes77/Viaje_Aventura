@@ -12,7 +12,7 @@ clientes y gestionar reservas.
 - Confirmación antes de eliminar un destino; se bloquea si tiene reservas
   vigentes.
 - Administración de paquetes con uno o más destinos, fechas, cupos, impuestos y
-  cargos adicionales.
+  cargos adicionales, clasificados como Aventura, Cultural o Descanso.
 - Cálculo del costo del paquete y consulta de cupos disponibles para una fecha.
 - Reserva de paquetes con pasajeros identificados, código de confirmación y
   descuento transaccional de cupos.
@@ -77,7 +77,7 @@ El esquema de `src/persistance/create_db.py` crea estas ocho tablas:
 | `role` | Nombre y descripción del rol de un usuario. |
 | `user` | Rol, nombre, correo, contraseña almacenada como hash y fecha de registro. |
 | `destination` | Nombre, país, descripción, precio base y estado de un destino. |
-| `package` | Nombre, fechas, cupos, impuestos, cargos adicionales y costo total. |
+| `package` | Nombre, tipo (Aventura, Cultural o Descanso), fechas, cupos, impuestos, cargos adicionales y costo total. |
 | `package_destination` | Destinos incluidos en paquetes, con lugar, fechas de visita y estado. |
 | `booking` | Usuario, paquete, código, cantidad de cupos, costo, fecha y estado de la reserva. |
 | `booking_passenger` | Pasajeros asociados a cada reserva. |
@@ -152,11 +152,13 @@ python src\main.py
 ```
 
 El administrador puede gestionar destinos y paquetes, y actualizar las etapas
-de los viajes. Los clientes pueden consultar paquetes y disponibilidad,
-reservar cupos indicando los nombres de sus pasajeros y revisar el historial
+de los viajes. Al crear un paquete, selecciona su tipo: Aventura, Cultural o
+Descanso. Los clientes pueden consultar la oferta, elegir uno de esos tipos y
+reservar paquetes indicando los nombres de sus pasajeros, además de revisar el historial
 de reservas y etapas. Selecciona `0` en el menú correspondiente para cerrar
 sesión o salir. Durante los formularios también puedes ingresar `0` para
-cancelar y salir del menú actual.
+cancelar y salir del menú actual. Los avisos de validación se muestran junto al
+campo que se está corrigiendo, sin acumular mensajes anteriores en la terminal.
 
 También puedes crear o comprobar el esquema sin abrir el menú:
 

@@ -18,16 +18,17 @@ def _status_in_spanish(status):
 
 
 def _read_optional_date(label):
+    notice = None
     while True:
         value = read_menu_input(
-            f"{label} del viaje (AAAA-MM-DD, Enter para omitir)"
+            f"{label} del viaje (AAAA-MM-DD, Enter para omitir)", notice
         ).strip()
         if not value:
             return None
         try:
             return date.fromisoformat(value)
         except ValueError:
-            print("Ingresa una fecha válida con formato AAAA-MM-DD.")
+            notice = "Ingresa una fecha válida con formato AAAA-MM-DD."
 
 
 def _select_package():
@@ -36,14 +37,20 @@ def _select_package():
         print("No hay paquetes registrados.")
         return 0
 
-    print("Paquetes disponibles:")
+    package_lines = ["Paquetes disponibles:"]
     for package in packages:
-        print(
+        package_lines.append(
             f"{package.package_id}. {package.name} "
+            f"({package.package_type}) "
             f"({package.start_date} a {package.end_date})"
         )
+    context = "\n".join(package_lines)
+    print(context)
+    notice = None
     while True:
-        value = read_menu_input("ID del paquete (Enter para todos)").strip()
+        value = read_menu_input(
+            "ID del paquete (Enter para todos)", notice, context
+        ).strip()
         if not value:
             return None
         try:
@@ -51,28 +58,30 @@ def _select_package():
             for package in packages:
                 if package.package_id == package_id:
                     return package_id
-            print("Ese ID no corresponde a un paquete disponible.")
+            notice = "Ese ID no corresponde a un paquete disponible."
         except ValueError:
-            print("Ingresa un ID numérico válido.")
+            notice = "Ingresa un ID numérico válido."
 
 
 def _select_status():
-    print(
+    context = (
         "Estado de la reserva:\n"
         "1. Todos\n"
         "2. Confirmada\n"
         "3. Cancelada\n"
         "0. Volver"
     )
+    print(context)
+    notice = None
     while True:
-        option = read_menu_input("Selecciona una opción").strip()
+        option = read_menu_input("Selecciona una opción", notice, context).strip()
         if option == "1":
             return None
         if option == "2":
             return "confirmed"
         if option == "3":
             return "cancelled"
-        print("Selecciona 1, 2 o 3.")
+        notice = "Selecciona 1, 2 o 3."
 
 
 def _show_records(records):
@@ -92,6 +101,7 @@ def _show_records(records):
         )
         print(
             f"Paquete: {record['package_name']} | "
+            f"Tipo: {record['package_type']} | "
             f"Viaje: {record['start_date']} a {record['end_date']}"
         )
         print(
@@ -119,8 +129,8 @@ def reservation_menu():
         )
         _show_records(records)
     except BookingValidationError as error:
-        print(f"Filtros inválidos: {error}")
+        return f"Filtros inválidos: {error}"
     except MenuExit:
-        print("Volviendo al menú de administración.")
+        return "Volviendo al menú de administración."
     except (BookingError, PackageError) as error:
-        print(f"No se pudieron consultar las reservas: {error}")
+        return f"No se pudieron consultar las reservas: {error}"

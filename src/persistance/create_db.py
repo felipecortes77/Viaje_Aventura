@@ -38,7 +38,8 @@ def create_tables():
                     available_spots INTEGER NOT NULL,
                     tax_pct REAL NOT NULL,
                     additional_fees REAL,
-                    total_cost REAL NOT NULL
+                    total_cost REAL NOT NULL,
+                    package_type TEXT NOT NULL DEFAULT 'Aventura'
                 )
             '''
             sql_destination = '''
@@ -127,7 +128,8 @@ def create_tables():
                     available_spots INT NOT NULL,
                     tax_pct DECIMAL(4,2) NOT NULL,
                     additional_fees DECIMAL(10,2),
-                    total_cost DECIMAL(10,2) NOT NULL
+                    total_cost DECIMAL(10,2) NOT NULL,
+                    package_type VARCHAR(20) NOT NULL DEFAULT 'Aventura'
                 )
             '''
             sql_destination = '''
@@ -196,6 +198,32 @@ def create_tables():
         cursor.execute(sql_booking)
         cursor.execute(sql_booking_passenger)
         cursor.execute(sql_package_destination_history)
+
+        if get_engine() == "sqlite":
+            cursor.execute("PRAGMA table_info(package)")
+            package_columns = cursor.fetchall()
+            has_package_type = False
+            for column in package_columns:
+                if column[1] == "package_type":
+                    has_package_type = True
+                    break
+            if not has_package_type:
+                cursor.execute(
+                    """
+                    ALTER TABLE package
+                    ADD COLUMN package_type TEXT NOT NULL DEFAULT 'Aventura'
+                    """
+                )
+        else:
+            cursor.execute("SHOW COLUMNS FROM package LIKE 'package_type'")
+            if cursor.fetchone() is None:
+                cursor.execute(
+                    """
+                    ALTER TABLE package
+                    ADD COLUMN package_type VARCHAR(20) NOT NULL DEFAULT 'Aventura'
+                    """
+                )
+
         cursor.execute(
             """
             UPDATE package_destination

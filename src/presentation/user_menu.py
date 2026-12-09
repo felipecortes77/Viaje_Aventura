@@ -1,5 +1,6 @@
 from datetime import date
 
+from domain.package import PACKAGE_TYPES
 from persistance.auth_service import (
     AuthenticationError,
     AuthenticationPersistenceError,
@@ -8,6 +9,7 @@ from persistance.auth_service import (
 )
 from presentation.menu_input import (
     MenuExit,
+    clear_terminal,
     read_menu_input,
     read_menu_password,
 )
@@ -40,50 +42,62 @@ def _status_in_spanish(status):
     return status
 
 
-def _read_integer(label, minimum=1):
+def _read_integer(label, minimum=1, maximum=None, context=None, notice=None):
     while True:
         try:
-            value = int(read_menu_input(label))
+            value = int(read_menu_input(label, notice, context))
             if value < minimum:
-                print(f"Ingresa un número igual o mayor que {minimum}.")
+                notice = f"Ingresa un número igual o mayor que {minimum}."
+            elif maximum is not None and value > maximum:
+                notice = f"Ingresa un número igual o menor que {maximum}."
             else:
                 return value
         except ValueError:
-            print("Ingresa un número entero válido.")
+            notice = "Ingresa un número entero válido."
 
 
 def _read_date():
+    notice = None
     while True:
-        value = read_menu_input("Fecha del paquete (AAAA-MM-DD)").strip()
+        value = read_menu_input("Fecha del paquete (AAAA-MM-DD)", notice).strip()
         try:
             return date.fromisoformat(value)
         except ValueError:
-            print("Ingresa una fecha válida con formato AAAA-MM-DD.")
+            notice = "Ingresa una fecha válida con formato AAAA-MM-DD."
 
 
-def _show_packages():
+def _get_available_packages(package_type=None):
     packages = get_all_packages()
-    found_package = False
+    available_packages = []
+    for package in packages:
+        if package.end_date >= date.today() and (
+            package_type is None or package.package_type == package_type
+        ):
+            available_packages.append(package)
+    return available_packages
+
+
+def _show_packages(package_type=None):
+    packages = _get_available_packages(package_type)
+    if not packages:
+        print("No hay paquetes disponibles para ese tipo.")
+        return
 
     for package in packages:
-        if package.end_date >= date.today():
-            found_package = True
-            destination_names = ""
-            for destination in package.destinations:
-                if destination_names:
-                    destination_names += ", "
-                destination_names += destination.name
+        destination_names = ""
+        for destination in package.destinations:
+            if destination_names:
+                destination_names += ", "
+            destination_names += destination.name
 
-            print(
-                f"ID: {package.package_id} | {package.name} | "
-                f"{package.start_date} a {package.end_date} | "
-                f"Cupos: {package.available_spots} | "
-                f"Precio por cupo: ${package.total_cost:.2f} | "
-                f"Destinos: {destination_names}"
-            )
-
-    if not found_package:
-        print("No hay paquetes disponibles.")
+        print(
+            f"ID: {package.package_id} | {package.name} "
+            f"({package.package_type}) | "
+            f"{package.start_date} a {package.end_date} | "
+            f"Cupos: {package.available_spots} | "
+            f"Precio por cupo: ${package.total_cost:.2f} | "
+            f"Destinos: {destination_names}"
+        )
 
 
 def _check_availability():
@@ -94,8 +108,46 @@ def _check_availability():
 
 
 def _book_package(user):
-    _show_packages()
-    package_id = _read_integer("ID del paquete que deseas reservar")
+    package_type_options = ["Tipos de paquete:"]
+    for package_type_index in range(len(PACKAGE_TYPES)):
+        package_type_options.append(
+            f"{package_type_index + 1}. {PACKAGE_TYPES[package_type_index]}"
+        )
+
+    package_type_option = _read_integer(
+        "Tipo de paquete",
+        1,
+        len(PACKAGE_TYPES),
+        "\n".join(package_type_options),
+    )
+    package_type = PACKAGE_TYPES[package_type_option - 1]
+
+    packages = _get_available_packages(package_type)
+    if not packages:
+        print(f"No hay paquetes disponibles de tipo {package_type}.")
+        return
+    _show_packages(package_type)
+
+    package_lines = [f"Paquetes disponibles de tipo {package_type}:"]
+    for package in packages:
+        package_lines.append(f"{package.package_id}. {package.name}")
+    package_context = "\n".join(package_lines)
+    notice = None
+    while True:
+        package_id = _read_integer(
+            "ID del paquete que deseas reservar",
+            context=package_context,
+            notice=notice,
+        )
+        selected_package = None
+        for package in packages:
+            if package.package_id == package_id:
+                selected_package = package
+                break
+        if selected_package is not None:
+            break
+        notice = "El ID no corresponde a un paquete disponible de ese tipo."
+
     quantity = _read_integer("Cantidad de cupos")
     passengers = []
     for passenger_number in range(1, quantity + 1):
@@ -131,7 +183,8 @@ def _show_history(user):
         print(
             f"Código: {booking[0]} | Paquete: {booking[1]} | "
             f"Fechas: {booking[2]} a {booking[3]} | "
-            f"Fecha de reserva: {booking[4]} | Estado: {booking[5]}"
+            f"Fecha de reserva: {booking[4]} | Estado: {booking[5]} | "
+            f"Tipo: {booking[8]}"
         )
         passengers = get_booking_passengers(booking[6])
         passenger_names = ", ".join(passengers)
@@ -159,18 +212,27 @@ def _show_history(user):
 
 
 def _manage_profile(user):
-    print(
+    profile_context = (
         "\n=== Mi ficha ===\n"
         f"Nombre: {user.name}\n"
         f"Correo electrónico: {user.email}\n"
         f"Fecha de registro: {user.registration_date}"
     )
-    option = input("1. Modificar ficha\n0. Volver\nSelecciona una opción: ").strip()
-    if option == "0":
-        return user
-    if option != "1":
-        print("Opción no válida.")
-        return user
+    notice = None
+    while True:
+        if notice:
+            clear_terminal()
+        print(profile_context)
+        if notice:
+            print(notice)
+        option = input(
+            "1. Modificar ficha\n0. Volver\nSelecciona una opción: "
+        ).strip()
+        if option == "0":
+            return user
+        if option == "1":
+            break
+        notice = "Opción no válida."
 
     name = read_menu_input("Nuevo nombre (vacío para mantener el actual)").strip()
     email = read_menu_input(
@@ -194,7 +256,10 @@ def _manage_profile(user):
 
 
 def user_menu(user):
+    notice = None
     while True:
+        if notice:
+            clear_terminal()
         print(
             f"\n=== Menú de cliente: {user.name} ===\n"
             "1. Ver paquetes\n"
@@ -204,7 +269,10 @@ def user_menu(user):
             "5. Ver o modificar mi ficha\n"
             "0. Cerrar sesión"
         )
+        if notice:
+            print(notice)
         option = input("Selecciona una opción (0 para salir): ").strip()
+        notice = None
         if option == "0":
             print("Sesión cerrada.")
             return
@@ -221,22 +289,22 @@ def user_menu(user):
             elif option == "5":
                 user = _manage_profile(user)
             else:
-                print("Opción no válida.")
+                notice = "Opción no válida."
         except AuthenticationValidationError as error:
-            print(f"Datos inválidos: {error}")
+            notice = f"Datos inválidos: {error}"
         except AuthenticationPersistenceError as error:
-            print(f"Error de base de datos: {error}")
+            notice = f"Error de base de datos: {error}"
         except AuthenticationError as error:
-            print(f"No se pudo completar la operación: {error}")
+            notice = f"No se pudo completar la operación: {error}"
         except (
             BookingValidationError,
             PackageValidationError,
             TypeError,
             ValueError,
         ) as error:
-            print(f"No se pudo completar la operación: {error}")
+            notice = f"No se pudo completar la operación: {error}"
         except MenuExit:
             print("Sesión cerrada.")
             return
         except (BookingError, PackageError, PackageDestinationError) as error:
-            print(f"Error de base de datos: {error}")
+            notice = f"Error de base de datos: {error}"
