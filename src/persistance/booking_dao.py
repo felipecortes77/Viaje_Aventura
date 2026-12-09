@@ -162,7 +162,8 @@ def get_user_booking_history(user_id):
         cursor.execute(
             f"""
             SELECT b.booking_code, p.name, p.start_date, p.end_date,
-                   b.booking_date, b.status, b.booking_id, p.package_id
+                   b.booking_date, b.status, b.booking_id, p.package_id,
+                   p.package_type
             FROM booking b
             JOIN package p ON p.package_id = b.package_id
             WHERE b.user_id = {placeholder}
@@ -273,7 +274,8 @@ def get_booking_records(package_id=None, period_start=None, period_end=None, sta
         query = """
             SELECT b.booking_id, b.booking_code, p.package_id, p.name,
                    p.start_date, p.end_date, b.booking_date, b.status,
-                   b.spot_quantity, b.total_cost, u.name, bp.name
+                   b.spot_quantity, b.total_cost, u.name, bp.name,
+                   p.package_type
             FROM booking b
             JOIN package p ON p.package_id = b.package_id
             JOIN user u ON u.user_id = b.user_id
@@ -308,6 +310,7 @@ def get_booking_records(package_id=None, period_start=None, period_end=None, sta
                     "total_cost": row[9],
                     "customer_name": row[10],
                     "passengers": passengers,
+                    "package_type": row[12],
                 }
             )
         return records

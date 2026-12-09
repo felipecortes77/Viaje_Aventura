@@ -44,6 +44,7 @@ def _package_from_row(row):
         additional_fees=Decimal(str(row[7] or 0)),
         total_cost=Decimal(str(row[8])),
         package_id=row[0],
+        package_type=row[9],
     )
 
 
@@ -86,6 +87,10 @@ def create_package(package, destination_ids):
         raise PackageValidationError("El registro debe ser un paquete válido.")
     if package.package_id is not None:
         raise PackageValidationError("El ID debe estar vacío al crear un paquete.")
+    if package.start_date < date.today():
+        raise PackageValidationError(
+            "La fecha de inicio del paquete no puede estar en el pasado."
+        )
     if not isinstance(destination_ids, (list, tuple)) or not destination_ids:
         raise PackageValidationError("El paquete debe incluir al menos un destino.")
     for destination_id in destination_ids:
@@ -143,10 +148,11 @@ def create_package(package, destination_ids):
             f"""
             INSERT INTO package
                 (name, start_date, end_date, total_spots, available_spots,
-                 tax_pct, additional_fees, total_cost)
+                 tax_pct, additional_fees, total_cost, package_type)
             VALUES
                 ({placeholder}, {placeholder}, {placeholder}, {placeholder},
-                 {placeholder}, {placeholder}, {placeholder}, {placeholder})
+                 {placeholder}, {placeholder}, {placeholder}, {placeholder},
+                 {placeholder})
             """,
             (
                 package.name,
@@ -157,6 +163,7 @@ def create_package(package, destination_ids):
                 float(package.tax_pct),
                 float(package.additional_fees),
                 float(package.total_cost),
+                package.package_type,
             ),
         )
         package_id = cursor.lastrowid
@@ -208,7 +215,8 @@ def get_package_by_id(package_id):
         cursor.execute(
             f"""
             SELECT package_id, name, start_date, end_date, total_spots,
-                available_spots, tax_pct, additional_fees, total_cost
+                available_spots, tax_pct, additional_fees, total_cost,
+                package_type
             FROM package
             WHERE package_id = {placeholder}
             """,
@@ -239,7 +247,8 @@ def get_all_packages():
         cursor.execute(
             """
             SELECT package_id, name, start_date, end_date, total_spots,
-                   available_spots, tax_pct, additional_fees, total_cost
+                   available_spots, tax_pct, additional_fees, total_cost,
+                   package_type
             FROM package
             ORDER BY package_id
             """

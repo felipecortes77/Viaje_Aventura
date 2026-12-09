@@ -36,9 +36,16 @@ def seed_users():
         existing_user = user_dao.get_by_email(email)
         if existing_user is None:
             role = RoleDAO().get_by_name(role_name)
-            if role is not None:
-                password_hash = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
-            new_user = User(None, role.id, name, email, password_hash, registration_date)
+            if role is None:
+                raise ValueError(
+                    f"No se encontró el rol '{role_name}' para crear el usuario inicial."
+                )
+            password_hash = bcrypt.hashpw(
+                password.encode("utf-8"), bcrypt.gensalt()
+            ).decode("utf-8")
+            new_user = User(
+                None, role.id, name, email, password_hash, registration_date
+            )
             user_dao.create(new_user)
 
 

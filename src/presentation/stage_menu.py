@@ -1,5 +1,9 @@
 from persistance.package_dao import PackageError, get_all_packages
-from presentation.menu_input import MenuExit, read_menu_input
+from presentation.menu_input import (
+    MenuExit,
+    clear_terminal,
+    read_menu_input,
+)
 from persistance.package_destination_dao import (
     PackageDestinationDAO,
     PackageDestinationError,
@@ -16,29 +20,34 @@ def _status_in_spanish(status):
     return status
 
 
-def _read_id():
+def _read_id(context):
+    notice = None
     while True:
-        value = read_menu_input("ID del paquete").strip()
+        value = read_menu_input("ID del paquete", notice, context).strip()
         try:
             package_id = int(value)
             if package_id > 0:
                 return package_id
-            print("El ID debe ser mayor que cero.")
+            notice = "El ID debe ser mayor que cero."
         except ValueError:
-            print("Ingresa un ID numérico válido.")
+            notice = "Ingresa un ID numérico válido."
 
 
 def _select_status():
-    print("1. Pendiente\n2. En curso\n3. Completada")
+    context = "1. Pendiente\n2. En curso\n3. Completada"
+    print(context)
+    notice = None
     while True:
-        option = read_menu_input("Selecciona el nuevo estado").strip()
+        option = read_menu_input(
+            "Selecciona el nuevo estado", notice, context
+        ).strip()
         if option == "1":
             return "pending"
         if option == "2":
             return "in_progress"
         if option == "3":
             return "completed"
-        print("Selecciona 1, 2 o 3.")
+        notice = "Selecciona 1, 2 o 3."
 
 
 def _show_history(package_destination_dao, package_id, destination_id):
@@ -60,6 +69,7 @@ def _show_history(package_destination_dao, package_id, destination_id):
 
 def stage_menu(admin_user):
     package_destination_dao = PackageDestinationDAO()
+    notice = None
 
     while True:
         try:
@@ -72,13 +82,25 @@ def stage_menu(admin_user):
             print("No hay paquetes para administrar.")
             return
 
-        print("\n=== Paquetes ===")
+        if notice:
+            clear_terminal()
+        package_lines = ["=== Paquetes ==="]
         for package in packages:
-            print(f"{package.package_id}. {package.name}")
-        print("Ingresa 0 en cualquier momento para volver al menú de administración.")
+            package_lines.append(
+                f"{package.package_id}. {package.name} "
+                f"({package.package_type})"
+            )
+        package_lines.append(
+            "Ingresa 0 en cualquier momento para volver al menú de administración."
+        )
+        package_context = "\n".join(package_lines)
+        print(package_context)
+        if notice:
+            print(notice)
+            notice = None
 
         try:
-            package_id = _read_id()
+            package_id = _read_id(package_context)
         except MenuExit:
             print("Volviendo al menú de administración.")
             return
@@ -95,9 +117,7 @@ def stage_menu(admin_user):
                     f"Destino {stage.destination_id}: {stage.place} "
                     f"| Estado actual: {_status_in_spanish(stage.status)}"
                 )
-            destination_id = int(
-                read_menu_input("ID del destino que actualizarás")
-            )
+            destination_id = int(read_menu_input("ID del destino que actualizarás"))
             selected_stage = None
             for stage in stages:
                 if stage.destination_id == destination_id:
@@ -105,7 +125,7 @@ def stage_menu(admin_user):
                     break
 
             if selected_stage is None:
-                print("Ese destino no pertenece al paquete seleccionado.")
+                notice = "Ese destino no pertenece al paquete seleccionado."
                 continue
 
             _show_history(
@@ -127,11 +147,11 @@ def stage_menu(admin_user):
                 selected_stage.destination_id,
             )
         except (ValueError, TypeError) as error:
-            print(f"Datos inválidos: {error}")
+            notice = f"Datos inválidos: {error}"
         except MenuExit:
             print("Volviendo al menú de administración.")
             return
         except PackageDestinationError as error:
-            print(f"Error al actualizar la etapa: {error}")
+            notice = f"Error al actualizar la etapa: {error}"
         except PackageError as error:
-            print(f"Error al consultar el paquete: {error}")
+            notice = f"Error al consultar el paquete: {error}"

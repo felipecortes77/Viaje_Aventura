@@ -4,7 +4,6 @@ Gemini:
 -Crear README.md
 
 Copilot:
--Se uso el autocompletado de codigo
--Se uso para actualizar el README.md
--Se uso para mejorar el CRUD
--Arreglo de Bugs
+-Se utilizó para autocompletar y revisar código.
+-Apoyó en la mejora del CRUD, las validaciones y la corrección de errores.
+-Se usó para actualizar el README.md.

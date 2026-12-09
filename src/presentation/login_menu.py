@@ -5,7 +5,12 @@ from persistance.auth_service import (
     authenticate_user,
     register_user,
 )
-from presentation.menu_input import MenuExit, read_menu_input, read_menu_password
+from presentation.menu_input import (
+    MenuExit,
+    clear_terminal,
+    read_menu_input,
+    read_menu_password,
+)
 
 
 def _register():
@@ -21,26 +26,31 @@ def _login():
     password = read_menu_password("Contraseña")
     user = authenticate_user(email, password)
     if user is None:
-        print("Correo electrónico o contraseña incorrectos.")
         return None
     print(f"Bienvenido, {user.name}.")
     return user
 
 
 def login_menu():
+    notice = None
     while True:
+        if notice:
+            clear_terminal()
         print(
             "\n=== Viajes Aventura ===\n"
             "1. Iniciar sesión\n"
             "2. Registrarse\n"
             "0. Salir"
         )
+        if notice:
+            print(notice)
         option = input("Selecciona una opción (0 para salir): ").strip()
+        notice = None
 
         if option == "0":
             return None
         if option not in ("1", "2"):
-            print("Opción no válida.")
+            notice = "Opción no válida."
             continue
 
         try:
@@ -48,14 +58,15 @@ def login_menu():
                 user = _login()
                 if user is not None:
                     return user
+                notice = "Correo electrónico o contraseña incorrectos."
             else:
                 _register()
         except AuthenticationValidationError as error:
-            print(f"Datos inválidos: {error}")
+            notice = f"Datos inválidos: {error}"
         except MenuExit:
-            print("Saliendo de Viajes Aventura.")
+            notice = "Saliendo de Viajes Aventura."
             return None
         except AuthenticationPersistenceError as error:
-            print(f"Error de base de datos: {error}")
+            notice = f"Error de base de datos: {error}"
         except AuthenticationError as error:
-            print(f"No se pudo completar la operación: {error}")
+            notice = f"No se pudo completar la operación: {error}"

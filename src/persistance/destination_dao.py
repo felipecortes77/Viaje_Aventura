@@ -205,8 +205,17 @@ def get_all_destinations(country=None, status=None):
     if status is not None and not isinstance(status, str):
         raise DestinationValidationError("El filtro de estado debe ser texto.")
     if status and status.strip():
+        normalized_status = status.strip().lower()
+        if normalized_status == "activo":
+            normalized_status = "active"
+        elif normalized_status == "inactivo":
+            normalized_status = "inactive"
+        if normalized_status not in ("active", "inactive"):
+            raise DestinationValidationError(
+                "El filtro de estado debe ser activo o inactivo."
+            )
         conditions.append(f"LOWER(status) = LOWER({placeholder})")
-        values.append(status.strip())
+        values.append(normalized_status)
 
     query = """
         SELECT destination_id, name, country, description, base_price, status

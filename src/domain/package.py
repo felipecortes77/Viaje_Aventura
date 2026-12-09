@@ -2,6 +2,9 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 
+PACKAGE_TYPES = ("Aventura", "Cultural", "Descanso")
+
+
 class Package:
     def __init__(
         self,
@@ -14,8 +17,10 @@ class Package:
         additional_fees: Decimal = Decimal("0"),
         total_cost: Decimal = Decimal("0"),
         package_id: int | None = None,
+        package_type: str = "Aventura",
     ):
         self._package_id = package_id
+        self._package_type = package_type
         self._name = name
         self._start_date = start_date
         self._end_date = end_date
@@ -26,6 +31,23 @@ class Package:
         self._total_cost = total_cost
         self._destinations = []
         self._validate()
+
+    @property
+    def package_type(self) -> str:
+        return self._package_type
+
+    @package_type.setter
+    def package_type(self, value: str):
+        if not isinstance(value, str):
+            raise TypeError("El tipo de paquete debe ser texto.")
+        value = value.strip().lower()
+        for package_type in PACKAGE_TYPES:
+            if value == package_type.lower():
+                self._package_type = package_type
+                return
+        raise ValueError(
+            "El tipo de paquete debe ser Aventura, Cultural o Descanso."
+        )
 
     @property
     def package_id(self) -> int | None:
@@ -161,6 +183,7 @@ class Package:
 
     def _validate(self):
         self.package_id = self._package_id
+        self.package_type = self._package_type
         self.name = self._name
         self._check_date(self._start_date, "La fecha de inicio")
         self._check_date(self._end_date, "La fecha de término")
@@ -227,7 +250,8 @@ class Package:
 
     def __str__(self) -> str:
         return (
-            f"Paquete {self.name}: {self.start_date} a {self.end_date}, "
+            f"Paquete {self.name} ({self.package_type}): "
+            f"{self.start_date} a {self.end_date}, "
             f"{self.available_spots}/{self.total_spots} cupos disponibles, "
             f"costo total {self.total_cost}"
         )
