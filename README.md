@@ -21,6 +21,10 @@ clientes y gestionar reservas.
 - Consulta administrativa de reservas y pasajeros, con filtros por paquete,
   fechas del viaje y estado de la reserva.
 - Consulta del historial de reservas, pasajeros y etapas del viaje.
+- Consulta y modificación de la ficha del cliente, incluyendo nombre, correo
+  electrónico y contraseña.
+- Consulta administrativa de las fichas y roles de todos los usuarios, con
+  opción de promover cuentas de `User` a `Admin`.
 - Persistencia configurable para SQLite o MySQL/MariaDB.
 
 ## Estructura del proyecto
@@ -90,17 +94,13 @@ destinos, y reservas con sus usuarios y paquetes.
 
 ## Instalación
 
-Desde la carpeta raíz del proyecto, crea un entorno virtual:
+Desde la carpeta raíz del proyecto, copia y pega estos comandos en PowerShell
+para crear y activar el entorno virtual e instalar los requisitos:
 
 ```powershell
 python -m venv .venv
-```
-
-En Windows, actívalo e instala las dependencias:
-
-```powershell
-.\.venv\Scripts\activate
-pip install -r requirements.txt
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
 En macOS o Linux:

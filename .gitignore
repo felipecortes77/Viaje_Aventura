@@ -159,6 +159,7 @@ ENV/
 env.bak/
 venv.bak/
 viajeaventura.db
+ecotech.db
 
 # Conda environments
 conda-meta/

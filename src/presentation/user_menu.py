@@ -1,6 +1,16 @@
 from datetime import date
 
-from presentation.menu_input import MenuExit, read_menu_input
+from persistance.auth_service import (
+    AuthenticationError,
+    AuthenticationPersistenceError,
+    AuthenticationValidationError,
+    update_user_profile,
+)
+from presentation.menu_input import (
+    MenuExit,
+    read_menu_input,
+    read_menu_password,
+)
 from persistance.booking_dao import (
     BookingError,
     BookingValidationError,
@@ -148,6 +158,41 @@ def _show_history(user):
                 )
 
 
+def _manage_profile(user):
+    print(
+        "\n=== Mi ficha ===\n"
+        f"Nombre: {user.name}\n"
+        f"Correo electrónico: {user.email}\n"
+        f"Fecha de registro: {user.registration_date}"
+    )
+    option = input("1. Modificar ficha\n0. Volver\nSelecciona una opción: ").strip()
+    if option == "0":
+        return user
+    if option != "1":
+        print("Opción no válida.")
+        return user
+
+    name = read_menu_input("Nuevo nombre (vacío para mantener el actual)").strip()
+    email = read_menu_input(
+        "Nuevo correo electrónico (vacío para mantener el actual)"
+    ).strip()
+    password = read_menu_password(
+        "Nueva contraseña (vacío para mantener la actual)"
+    )
+    if not name and not email and not password:
+        print("No se realizaron cambios.")
+        return user
+
+    updated_user = update_user_profile(
+        user,
+        name=name or None,
+        email=email or None,
+        password=password or None,
+    )
+    print("Tu ficha se actualizó correctamente.")
+    return updated_user
+
+
 def user_menu(user):
     while True:
         print(
@@ -156,6 +201,7 @@ def user_menu(user):
             "2. Consultar disponibilidad por fecha\n"
             "3. Reservar un paquete\n"
             "4. Consultar historial de reservas\n"
+            "5. Ver o modificar mi ficha\n"
             "0. Cerrar sesión"
         )
         option = input("Selecciona una opción (0 para salir): ").strip()
@@ -172,8 +218,16 @@ def user_menu(user):
                 _book_package(user)
             elif option == "4":
                 _show_history(user)
+            elif option == "5":
+                user = _manage_profile(user)
             else:
                 print("Opción no válida.")
+        except AuthenticationValidationError as error:
+            print(f"Datos inválidos: {error}")
+        except AuthenticationPersistenceError as error:
+            print(f"Error de base de datos: {error}")
+        except AuthenticationError as error:
+            print(f"No se pudo completar la operación: {error}")
         except (
             BookingValidationError,
             PackageValidationError,

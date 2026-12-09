@@ -115,6 +115,38 @@ class UserDAO:
         finally:
             connection.close()
 
+    def get_all_profiles(self):
+        connection = open_connection()
+        try:
+            cursor = connection.cursor()
+            cursor.execute(
+                "SELECT u.user_id, u.name, u.email, u.registration_date, r.name "
+                "FROM user u JOIN role r ON r.role_id = u.role_id "
+                "ORDER BY u.user_id"
+            )
+            return cursor.fetchall()
+        finally:
+            connection.close()
+
+    def update_role(self, user_id: int, current_role_id: int, new_role_id: int) -> bool:
+        placeholder = prefix_sql()
+        connection = open_connection()
+        try:
+            cursor = connection.cursor()
+            cursor.execute(
+                f"UPDATE user SET role_id = {placeholder} "
+                f"WHERE user_id = {placeholder} AND role_id = {placeholder}",
+                (new_role_id, user_id, current_role_id),
+            )
+            updated = cursor.rowcount > 0
+            connection.commit()
+            return updated
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
     def update(self, user: User) -> bool:
         placeholder = prefix_sql()
         connection = open_connection()
